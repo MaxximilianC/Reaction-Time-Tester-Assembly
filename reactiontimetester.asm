@@ -272,25 +272,28 @@ red_countdown:
     ; Increment millisecond counter
     adiw    r24, 1
 
-    ; Check if 2000 ms have passed
-    cpi     r24, low(2000)
-    ldi     r16, high(2000)
-    cpc     r25, r16
-    brne    timer_done
+    ; Base delay check: wait at least 1000 ms first
+    cpi r25, high(1000)
+    brlo timer_done
+    cpi r24, low(1000)
+    brlo timer_done
+
+    ; Sample Timer0 count (0-255) for dynamic extra delay (1000 ms + TCNT0*4)
+    in r16, TCNT0
+    cpc r24, r16
+    brne timer_done
 
     ; Reset millisecond counter
-    clr     r24
-    clr     r25
+    clr r24
+    clr r25
 
     ; Switch from red to yellow
-    cbi     PORTD, PD6
-    sbi     PORTD, PD7
+    cbi PORTD, PD6
+    sbi PORTD, PD7
 
     ; Change state to yellow
-    ldi     r18, YELLOW_STATE
-
-    rjmp    timer_done
-
+    ldi r18, YELLOW_STATE
+    rjmp timer_done
 ;---------------------------------------
 ; Yellow countdown
 
