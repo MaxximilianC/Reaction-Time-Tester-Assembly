@@ -353,29 +353,50 @@ button_isr:
 
     ; Only accept button press during green
     cpi     r18, GREEN_STATE
-    brne    button_done
+    breq valid_press
 
+    ; Decision 2: Button press during Finished or Fault state restarts the game
+    cpi r18, FINISHED_STATE
+    breq restart_game
+    cpi r18, FAULT_STATE
+    breq restart_game
+
+    ; --- FALSE START / EARLY PRESS PENALTY ---
+    ; Press occurred during RED or YELLOW state
+    ldi r18, FAULT_STATE
+    ldi r16, 0
+    sts TCCR1B, r16          ; Stop Timer1
+    sbi PORTD, PD6           ; Solid Red LED indicates fault
+    cbi PORTD, PD7           ; Turn off Yellow LED
+    cbi PORTB, PB0           ; Turn off Green LED
+    rjmp button_done
+
+valid_press:
     ; Stop Timer1
-    ldi     r16, 0
-    sts     TCCR1B, r16
+    ldi r16, 0
+    sts TCCR1B, r16
+    cbi PORTB, PB0           ; Turn off Green LED
+    ldi r18, FINISHED_STATE  ; Reaction time preserved in r25:r24
+    rjmp button_done
 
-    ; Disable Timer1 interrupts
-    sts     TIMSK1, r16
+restart_game:
+    ; Reset 16-bit millisecond counter
+    clr r24
+    clr r25
+    sbi PORTD, PD6           ; Red LED ON
+    cbi PORTD, PD7           ; Yellow LED OFF
+    cbi PORTB, PB0           ; Green LED OFF
+    ldi r18, RED_STATE       ; Reset state machine to RED
 
-    ; Turn off green LED
-    cbi     PORTB, PB0
-
-    ; Mark attempt as finished
-    ldi     r18, FINISHED_STATE
-
-    ; Reaction time is preserved in r25:r24
+    ; Re-enable Timer1 (CTC mode, N=64)
+    ldi r16, (1<<WGM12)|(1<<CS11)|(1<<CS10)
+    sts TCCR1B, r16
 
 button_done:
     ; Restore registers and SREG
-    pop     r16
-    out     SREG, r16
-    pop     r16
-
+    pop r16
+    out SREG, r16
+    pop r16
     reti
 
 ;---------------------------------------
