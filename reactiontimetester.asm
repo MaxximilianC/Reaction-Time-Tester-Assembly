@@ -85,8 +85,16 @@ main:
     clr     r24
     clr     r25
 
+    ;~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    ; Configuration for active buzzer
+    sbi     DDRB, DDB5
+    ; turns the active buzzer off 
+    cbi     PORTB, PB5
+
+    ;~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
     ; Initialized Timer0 as a free running hardware counter n=64
-    ldi r16 (1<<CS01)|(1<<CS00)
+    ldi r16, (1<<CS01)|(1<<CS00)
     out TCCR0B,r16
     ;-----------------------------------
     ; Configure INT0
@@ -140,6 +148,19 @@ main:
 ; Main loop
 
 main_loop:
+
+    ;~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    ;looks if an attempt made if made if doesn't work runs buzz sound
+    cpi    r18, FINISHED_STATE
+    brne    check_state_change
+    ;looks if buzzer needs to sound
+    sbis    PORTB, PB5
+    rjmp     check_state_change
+    ;turns buzzer on for a short moment
+    rcall    short_buzz_sound
+    cbi    PORTB, PB5
+    ;~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    check_state_change:
     ; Check whether state has changed
     cp      r17, r18
     breq    main_loop
@@ -379,8 +400,25 @@ valid_press:
     ldi r16, 0
     sts TCCR1B, r16
     cbi PORTB, PB0           ; Turn off Green LED
-    ldi r18, FINISHED_STATE  ; Reaction time preserved in r25:r24
-    rjmp button_done
+;~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    ; Looks at reaction time in r25:r24 and checks if it's longer than 1 second
+    cpi     r24, low(1000)
+    ldi     r16, high(1000)
+    cpc     r25, r16
+
+    ; Branches if the reaction time is less than 1 second
+    brlo    within_reaction_time
+
+    ; buzzer goes off if outside reaction time allowed
+    sbi     PORTB, PB5
+    rjmp    buzzer_done
+
+within_reaction_time:
+    cbi     PORTB, PB5
+
+buzzer_done:
+    ldi     r18, FINISHED_STATE
+    ;~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~    rjmp button_done
 
 restart_game:
     ; Reset 16-bit millisecond counter
@@ -681,7 +719,35 @@ lcd_string:
 
 string_done:
     ret
+;~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+short_buzz_sound:
+    ; creates a basic cycle loop to create a brief delay (should be 1/3 of a second)
+    push    r20
+    push    r21
+    push    r22
+    ldi     r20, 21
+L3:
+    ;for (int i =21; i > 0; --i) {
+    ldi     r21, 200
+L2:
+    ; for (int j = 2--; j > 0; --j) {
+    ldi     r22, 250
+L1: 
+    ; for (int l = 250; k > 0; --k) {
+    nop
+    nop
+    dec     r22 ; --k
+    brne     L1 
+    dec     r21
+    brne     L2 
+    dec     r20
+    brne     L3 
 
+    pop    r22
+    pop    r21
+    pop    r20
+    ret
+    ;~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ;---------------------------------------
 ; LCD messages stored in program memory
 
