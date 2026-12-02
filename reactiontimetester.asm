@@ -182,11 +182,13 @@ main_loop:
     cpi     r17, GREEN_STATE
     breq    display_green
 
-    cpi     r17, FINISHED_STATE
-    breq    display_finished
+    cpi r17, FINISHED_STATE
+    breq display_finished
 
-    rjmp    main_loop
+    cpi r17, FAULT_STATE
+    breq display_fault
 
+    rjmp main_loop
 ;---------------------------------------
 ; Red state message
 
@@ -264,6 +266,13 @@ display_finished:
     rcall   display_time
 
     rjmp    main_loop
+;---------------------------------------
+; Fault state message
+display_fault:
+    ldi ZH, high(fault_message * 2)
+    ldi ZL, low(fault_message * 2)
+    rcall lcd_string
+    rjmp main_loop
 
 ;---------------------------------------
 ; Timer1 interrupt service routine
@@ -294,9 +303,9 @@ red_countdown:
     adiw    r24, 1
 
     ; Base delay check: wait at least 1000 ms first
-    cpi r25, high(1000)
-    brlo timer_done
     cpi r24, low(1000)
+    ldi r16, high(1000)
+    cpc r25, r16
     brlo timer_done
 
     ; Sample Timer0 count (0-255) for dynamic extra delay (1000 ms + TCNT0*4)
@@ -768,3 +777,6 @@ wait_message:
 
 press_message:
     .db "Press Button!", 0
+
+fault_message:
+    .db "Pressed Too Soon!", 0
